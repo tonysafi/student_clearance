@@ -1,0 +1,346 @@
+openapi: 3.0.3
+info:
+  title: Student Clearance Management System
+  version: 1.0.0
+  description: |
+    ## Overview
+    SCMS manages student clearance requests across institutional departments. Students submit requests, assigned officers review approvals, and administrators manage users and departments.
+
+    ## Getting started
+    1. Create a student account with **Register Student**, or sign in with **Login**.
+    2. Copy `data.token` from the response and select **Authorize** above. Paste the token value only.
+    3. Use an administrator account for user and department management. Officers can review approvals for their own department.
+
+    All request bodies and responses use JSON. Error responses include a `success: false` flag and a readable message.
+tags:
+  - name: System
+    description: Service availability and current account information.
+  - name: Authentication
+    description: Student registration and token-based sign-in.
+  - name: Departments
+    description: Departments participating in the clearance workflow. Write access is limited to administrators.
+  - name: Student Profiles
+    description: Student academic profile data. Students can manage their own profile.
+  - name: Clearance Requests
+    description: Student-submitted clearance requests and their overall status.
+  - name: Department Approvals
+    description: Department-level decisions. Officers are limited to their assigned department.
+  - name: User Administration
+    description: Administrator-only account management.
+servers:
+  - url: http://127.0.0.1:8000/api
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      tags: [System]
+      security: []
+      operationId: getHealth
+      summary: Check API health
+      description: Confirms that the API process is responding. This endpoint does not check database health.
+      responses:
+        '200': {description: API is available}
+  /auth/register:
+    post:
+      tags: [Authentication]
+      operationId: registerStudent
+      security: []
+      summary: Register a student
+      description: Creates a student account and its academic profile. Public registration always assigns the `student` role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            examples:
+              studentRegistration:
+                summary: Example student account
+                value:
+                  name: Amina Student
+                  email: amina.student@example.com
+                  password: ChangeMe123!
+                  student_number: KC-2026-001
+                  program: Information Technology
+                  faculty: ICT
+                  academic_year: Year 3
+            schema:
+              type: object
+              required: [name, email, password, student_number, program, faculty, academic_year]
+              properties:
+                name: {type: string}
+                email: {type: string, format: email}
+                password: {type: string, minLength: 8}
+                student_number: {type: string}
+                program: {type: string}
+                faculty: {type: string}
+                academic_year: {type: string}
+      responses:
+        '201': {description: Account created; response includes bearer token}
+        '422': {description: Validation error}
+  /auth/login:
+    post:
+      tags: [Authentication]
+      operationId: login
+      security: []
+      summary: Sign in
+      description: Verifies credentials and returns a signed bearer token. Copy `data.token` and authorize this Swagger session to call protected endpoints.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string}
+      responses:
+        '200': {description: Account and bearer token}
+        '401': {description: Invalid credentials}
+  /me:
+    get:
+      tags: [System]
+      operationId: getCurrentAccount
+      summary: Get my account
+      description: Returns the signed-in account and, for students, its student profile.
+      responses:
+        '200': {description: Current account/profile}
+        '401': {description: Authentication required}
+  /departments:
+    get:
+      tags: [Departments]
+      operationId: listDepartments
+      summary: List departments
+      description: Returns all departments, including inactive departments.
+      responses:
+        '200': {description: Department collection}
+    post:
+      tags: [Departments]
+      operationId: createDepartment
+      summary: Create a department
+      description: Administrator only. The department name must be unique.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string}
+                description: {type: string}
+      responses:
+        '201': {description: Department created}
+        '403': {description: Admin role required}
+  /departments/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      tags: [Departments]
+      operationId: getDepartment
+      summary: Read department
+      description: Returns one department by its numeric ID.
+      responses:
+        '200': {description: Department}
+        '404': {description: Not found}
+    put:
+      tags: [Departments]
+      operationId: updateDepartment
+      summary: Update department (admin)
+      description: Administrator only. Supply fields to update; omitted fields keep their current values.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: Updated department}
+    delete:
+      tags: [Departments]
+      operationId: deactivateDepartment
+      summary: Deactivate department (admin)
+      description: Administrator only. Deactivation preserves historical approvals and does not physically delete the department.
+      responses:
+        '200': {description: Department deactivated}
+  /requests:
+    get:
+      tags: [Clearance Requests]
+      operationId: listRequests
+      summary: List own requests (student) or all requests (staff)
+      description: Students see their own requests. Officers and administrators see all requests.
+      responses:
+        '200': {description: Request collection}
+    post:
+      tags: [Clearance Requests]
+      operationId: submitClearanceRequest
+      summary: Submit a clearance request (student)
+      description: Student only. Creates a request and a pending approval for each active department. A student can submit only one request per clearance period.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clearance_period]
+              properties:
+                clearance_period: {type: string, example: '2026'}
+      responses:
+        '201': {description: Request submitted and department approvals initialized}
+        '409': {description: Student already requested clearance for this period}
+  /requests/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      tags: [Clearance Requests]
+      operationId: getRequest
+      summary: Read request and approvals
+      description: Students may read their own request; staff may read any request.
+      responses:
+        '200': {description: Request detail}
+        '403': {description: Not the request owner or authorized staff}
+    patch:
+      tags: [Clearance Requests]
+      operationId: updateRequestStatus
+      summary: Update request status (admin)
+      description: Administrator only. Allowed statuses are `pending`, `in_progress`, `cleared` and `rejected`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: {type: string, enum: [pending, in_progress, cleared, rejected]}
+      responses:
+        '200': {description: Updated request}
+    delete:
+      tags: [Clearance Requests]
+      operationId: deleteRequest
+      summary: Delete request (admin or owner while pending)
+      description: Administrators may delete any request. A student may delete only their own pending request.
+      responses:
+        '200': {description: Request deleted}
+  /approvals:
+    get:
+      tags: [Department Approvals]
+      operationId: listApprovals
+      summary: List assigned approvals (officer) or all (admin)
+      description: Officers see approvals for their assigned department. Administrators see all approvals.
+      responses:
+        '200': {description: Approval collection}
+  /approvals/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      tags: [Department Approvals]
+      operationId: getApproval
+      summary: Read approval
+      description: Officers can access only approvals belonging to their assigned department; administrators can access any approval.
+      responses:
+        '200': {description: Approval}
+    patch:
+      tags: [Department Approvals]
+      operationId: reviewApproval
+      summary: Approve or reject (assigned officer/admin)
+      description: Records the department decision and remarks, then recalculates the overall request status.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [approved, rejected, pending]}
+                remarks: {type: string}
+      responses:
+        '200': {description: Approval and computed request status}
+        '403': {description: Officer is not assigned to this department}
+  /students:
+    get:
+      tags: [Student Profiles]
+      operationId: listStudents
+      summary: List student profiles (admin/officer)
+      description: Staff only. Returns student profile details with the account name and email.
+      responses:
+        '200': {description: Student collection}
+  /students/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      tags: [Student Profiles]
+      operationId: getStudent
+      summary: Read own profile or any profile (staff)
+      description: Students may read their own profile. Officers and administrators may read any profile.
+      responses:
+        '200': {description: Student profile}
+    patch:
+      tags: [Student Profiles]
+      operationId: updateStudent
+      summary: Update profile (owner/admin)
+      description: Students may update their own academic details; administrators may update any student profile.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: Updated profile}
+  /users:
+    get:
+      tags: [User Administration]
+      operationId: listUsers
+      summary: List users (admin)
+      description: Administrator only. Password hashes are never returned.
+      responses:
+        '200': {description: User collection; password hashes omitted}
+    post:
+      tags: [User Administration]
+      operationId: createUser
+      summary: Create user (admin)
+      description: Administrator only. Use this to create officer or administrator accounts. Student accounts should use public registration so their profile is created too.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, role]
+              properties:
+                name: {type: string}
+                email: {type: string, format: email}
+                password: {type: string, minLength: 8}
+                role: {type: string, enum: [student, officer, admin]}
+                department_id: {type: integer, nullable: true}
+      responses:
+        '201': {description: User created}
+  /users/{id}:
+    parameters: [{name: id, in: path, required: true, schema: {type: integer}}]
+    get:
+      tags: [User Administration]
+      operationId: getUser
+      summary: Read user (admin)
+      description: Administrator only. Password hashes are never returned.
+      responses:
+        '200': {description: User record}
+    patch:
+      tags: [User Administration]
+      operationId: updateUser
+      summary: Update user (admin)
+      description: Administrator only. Updates account details and role assignment.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200': {description: Updated user}
+    delete:
+      tags: [User Administration]
+      operationId: deleteUser
+      summary: Delete user (admin)
+      description: Administrator only. Deleting a user cascades to their student profile and requests when applicable.
+      responses:
+        '200': {description: User deleted}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: HMAC token
