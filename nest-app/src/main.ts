@@ -13,7 +13,13 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, document);
+  SwaggerModule.setup('docs', app, document, {
+    jsonDocumentUrl: 'docs-json',
+    yamlDocumentUrl: 'docs-yaml',
+    swaggerOptions: {
+      url: '/docs-json',
+    },
+  });
 
   const httpAdapter = app.getHttpAdapter();
   httpAdapter.get('/', (_request: unknown, response: { redirect: (url: string) => void }) => {
