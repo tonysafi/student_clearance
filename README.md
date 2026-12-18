@@ -1,5 +1,22 @@
 # Student Clearance Management System API
 
+## NestJS/Render stack
+
+The Render deployment stack is in `nest-app/` and uses NestJS, Prisma, and PostgreSQL.
+
+- Local setup: copy `nest-app/.env.example` to `nest-app/.env`, set the Neon `DATABASE_URL`, and set `APP_KEY`.
+- Neon: create/select a Neon PostgreSQL database and copy its connection string (including `sslmode=require`) into Render's `DATABASE_URL` environment variable. Do not use a Neon password in source code or commit it.
+- Render: create the Blueprint from [render.yaml](render.yaml), then set `DATABASE_URL` in the Render environment settings. The blueprint no longer creates a separate Render database.
+- Install/build: `cd nest-app && npm ci && npm run prisma:generate && npm run build`
+- Initialize the database: `npm run prisma:deploy`
+- Start: `npm run start:prod`
+- API health: `http://localhost:3000/api/health`
+- Swagger: `http://localhost:3000/docs`
+
+Deploy from the repository root using [render.yaml](render.yaml). Render creates the PostgreSQL database and injects `DATABASE_URL`; `APP_KEY` is generated automatically. The web service runs Prisma migrations and starts the NestJS API. A Render account and repository connection are required; this environment cannot provision or authorize your Render account.
+
+The original PHP/XAMPP implementation remains in the repository for reference.
+
 REST API for students to submit clearance requests and for departmental officers to review them. Built with PHP 8.1+ (PDO) and MySQL/MariaDB for the XAMPP environment.
 
 ## Problem and objectives (assessment Task 1)

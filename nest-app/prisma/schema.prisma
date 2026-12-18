@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  student
+  officer
+  admin
+}
+
+enum RequestStatus {
+  pending
+  in_progress
+  cleared
+  rejected
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+}
+
+model Department {
+  id          Int        @id @default(autoincrement())
+  name        String     @unique
+  description String?
+  isActive    Boolean    @default(true) @map("is_active")
+  users       User[]
+  approvals   Approval[]
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  @@map("departments")
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  name         String
+  email        String     @unique
+  password     String
+  role         Role       @default(student)
+  departmentId Int?       @map("department_id")
+  department   Department? @relation(fields: [departmentId], references: [id])
+  student      Student?
+  approvals    Approval[] @relation("OfficerApprovals")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Student {
+  id            Int       @id @default(autoincrement())
+  userId        Int       @unique @map("user_id")
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentNumber String    @unique @map("student_number")
+  program       String
+  faculty       String
+  academicYear  String    @map("academic_year")
+  requests      ClearanceRequest[]
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  @@map("students")
+}
+
+model ClearanceRequest {
+  id             Int        @id @default(autoincrement())
+  studentId      Int        @map("student_id")
+  student        Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  requestNumber  String     @unique @map("request_number")
+  clearancePeriod String    @map("clearance_period")
+  status         RequestStatus @default(pending)
+  submittedAt    DateTime?  @map("submitted_at")
+  approvals      Approval[]
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  @@unique([studentId, clearancePeriod])
+  @@map("clearance_requests")
+}
+
+model Approval {
+  id        Int            @id @default(autoincrement())
+  requestId Int            @map("clearance_request_id")
+  request   ClearanceRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  departmentId Int         @map("department_id")
+  department Department    @relation(fields: [departmentId], references: [id])
+  officerId Int?           @map("officer_id")
+  officer   User?          @relation("OfficerApprovals", fields: [officerId], references: [id])
+  status    ApprovalStatus @default(pending)
+  remarks   String?
+  reviewedAt DateTime?     @map("reviewed_at")
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  @@unique([requestId, departmentId])
+  @@map("clearance_approvals")
+}
