@@ -13,6 +13,8 @@ The Render deployment stack is in `nest-app/` and uses NestJS, Prisma, and Postg
 - API health: `http://localhost:3000/api/health`
 - Swagger: `http://localhost:3000/docs`
 
+For deployment, the service root `/` redirects to `/docs`, so the Render web-service URL can be submitted as the API documentation link. `/docs` is the Swagger UI and `/api/health` is the health endpoint.
+
 Deploy from the repository root using [render.yaml](render.yaml). Render creates the PostgreSQL database and injects `DATABASE_URL`; `APP_KEY` is generated automatically. The web service runs Prisma migrations and starts the NestJS API. A Render account and repository connection are required; this environment cannot provision or authorize your Render account.
 
 The original PHP/XAMPP implementation remains in the repository for reference.
