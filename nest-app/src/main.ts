@@ -15,6 +15,11 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('docs', app, document);
 
+  const httpAdapter = app.getHttpAdapter();
+  httpAdapter.get('/', (_request: unknown, response: { redirect: (url: string) => void }) => {
+    response.redirect('/docs');
+  });
+
   await app.listen(process.env.PORT ? Number(process.env.PORT) : 3000, '0.0.0.0');
 }
 void bootstrap();
